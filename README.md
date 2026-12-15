@@ -2,11 +2,15 @@
 
 > **Status:** model built and live on the dashboard. Estimates come from building characteristics only (see limitations).
 
-**Key findings:** an estimated **~203,000 social homes in England (7.1%) have damp**. Risk is driven most by **building age** (pre-1919 homes have 1.75× the odds of a typical home; post-1990 homes 0.45×) and **energy rating** (E–G: 2.2×). The highest-risk councils are **Barking and Dagenham (8.9%)**, Forest of Dean and Southampton; **74% of pre-1919 social homes have uninsulated walls**.
+**Key findings**
+- An estimated **203,000 of the 2.86m social homes covered (7.1%) have damp**. England has about 4m social homes, so the national total would be nearer 280,000 if the rest are similar.
+- **Building age and energy rating matter most.** All else equal, pre-1919 homes have 3.9× the odds of damp of post-1990 homes, and homes rated E–G have 3.9× the odds of homes rated A–C.
+- **Target homes, not areas.** By the model's estimate, inspecting the riskiest 10% of homes would find 23% of damp cases. Covering the same number of homes by picking the riskiest neighbourhoods would find 13%.
+- The highest-risk councils are **Barking and Dagenham (8.9%)**, Forest of Dean and Southampton (both 8.5%).
 
 [📊 Live dashboard](https://bhobbs-0.github.io/damp-risk/) · [📄 Full write-up](reports/write-up.md) · [🧪 Model notebook](notebooks/02_model.ipynb)
 
-[![Damp Risk Atlas overview: council hex map, risk by construction age, watch list and deprivation](reports/figures/dashboard_overview.png)](https://bhobbs-0.github.io/damp-risk/)
+[![Damp Risk Atlas overview: council hex map, risk by construction age, targeting, watch list and deprivation](reports/figures/dashboard_overview.png)](https://bhobbs-0.github.io/damp-risk/)
 
 <details>
 <summary>Areas page: any council's neighbourhoods, ranking and housing mix</summary>
@@ -70,10 +74,12 @@ Raw data is **not included** in this repository. See [Getting the data](#getting
 | Leave out dwelling type | **0.45** | 1.08 | |
 | Leave out floor area | **0.87** | 1.04 | |
 | Leave out energy rating | **1.4** | 2.1 | |
-| Deprivation decile (never seen) | 1.01 | 0.98 | at the sampling-noise floor (1.03) |
+| Deprivation decile (never seen) | 1.01 | 0.98 | both at the sampling-noise floor (1.03) |
 | Region (never seen) | 1.6 | 1.6 | above the noise floor (~1.0): regional differences beyond buildings |
 
 Baseline = predicting the national rate for every category. Errors are averages in percentage points, weighted by homes.
+
+**In short:** the model beats the baseline on every building characteristic, but not on region or deprivation. The survey's deprivation rates are too noisy to separate the model from the baseline. The regional gaps are partly real, and building data doesn't explain them.
 
 ## Getting started
 
@@ -89,8 +95,8 @@ pip install -r requirements.txt
 ```
 
 ### Getting the data
-1. **EHS:** register at the UK Data Service and download the *English Housing Survey: Housing Stock Data* (End User Licence) for the chosen survey years. Place the files in `data/raw/ehs/`.
-2. **EPC:** download domestic certificates for England (start with one region) into `data/raw/epc/`.
+1. **EHS damp tables:** download live tables DA5101 and DA5102 (open `.ods` files) from GOV.UK's *Dwelling condition and safety* page into `data/raw/ehs_tables/`. No registration needed.
+2. **EPC:** download the domestic certificates zip into `data/raw/epc/`.
 3. **IMD 2025:** download the LSOA-level file into `data/raw/imd/`.
 4. **Boundaries:** download LSOA 2021 boundaries (generalised) into `data/raw/boundaries/`.
 5. **Postcode lookup:** download the ONS *Postcode to OA (2021) to LSOA to MSOA to LAD* best-fit lookup zip into `data/raw/postcodes/`.
@@ -127,11 +133,11 @@ Pushing changes under `dashboard/` to `main` runs [.github/workflows/deploy-dash
 ```
 damp-risk/
 ├── data/              # raw/ interim/ processed/ (git-ignored)
-├── notebooks/         # 01_eda · 02_modelling · 03_spatial
+├── notebooks/         # 01_data_audit · 02_model
 ├── src/
-│   ├── ingest/        # EHS + EPC loaders
-│   ├── features/      # EHS ↔ EPC harmonisation
-│   ├── models/        # train, calibrate, explain
+│   ├── ingest/        # survey table, EPC and postcode loaders
+│   ├── features/      # EPC fields → survey-style categories
+│   ├── models/        # calibrate and validate
 │   ├── score/         # apply to EPC, aggregate to areas
 │   ├── geo/           # boundaries, council hex cartogram
 │   └── dashboard/     # data for the dashboard's loaders
@@ -144,10 +150,12 @@ damp-risk/
 ## Limitations & ethics
 
 - **Risk indicator, not a diagnosis.** Predictions estimate likelihood from property characteristics only. They do not capture occupancy, ventilation habits, leaks or repair history.
-- **Feature harmonisation loss.** Only features available in both the EHS and EPC data are used, and some are recorded differently in each.
-- **EPC coverage and age.** Not every home has a certificate, and some are years old. Coverage is reported per area.
+- **Four characteristics only.** The model uses age, type, floor area and energy rating, because those have published damp rates for social homes. Wall insulation, glazing and heating are shown on the dashboard but aren't in the model.
+- **Approximate matching.** The survey and the EPC register record some characteristics differently.
+- **EPC coverage and age.** About 70% of social homes are covered, and 10% of certificates pre-date 2015. Coverage may vary between areas, which isn't measured here.
+- **No uncertainty ranges yet.** Small differences between councils shouldn't be read as real.
 - **Area-level outputs only.** No address-level risk scores are published.
-- **Survey data licensing.** EHS microdata is used under the UK Data Service End User Licence and is not shared here.
+- **Open data only.** The model uses the survey's published tables. No home-level survey data was used.
 
 ## Roadmap
 
@@ -170,4 +178,4 @@ damp-risk/
 
 ## Author
 
-**Ben Hobbs:** Data Analyst · [LinkedIn](#) · [GitHub](https://github.com/BHobbs-0)
+**Ben Hobbs:** Data Analyst · [GitHub](https://github.com/BHobbs-0)

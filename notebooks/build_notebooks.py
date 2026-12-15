@@ -46,7 +46,8 @@ def model_notebook() -> nbf.NotebookNode:
         md("""
 # 02 · Damp risk model
 
-**Goal:** estimate the probability that each of England's 2.86m social homes has a damp problem, using only open data.
+**Goal:** estimate the probability that a social home in England has a damp problem, using only open data. The model scores
+the 2.86m social homes with an energy certificate, about 70% of the total.
 
 **Why this approach.** The original plan was to train a classifier on English Housing Survey (EHS) microdata, where trained
 surveyors record damp in individual homes. The UK Data Service declined access, so this notebook builds the model from the
@@ -145,9 +146,12 @@ print(summarise(model.fit_report, overall))
         md("""
 ### What the model learned
 
-Each coefficient, turned into an **odds ratio**: how much a characteristic multiplies the odds of damp relative to a
-typical home, holding the others fixed. Categories with no published rate (e.g. detached social homes, which the survey
-suppresses) are fixed at 1× rather than given an invented effect.
+Each coefficient, turned into an **odds ratio**: how much a characteristic multiplies the odds of damp, holding the others
+fixed. On the chart, ×1 is roughly the average of that characteristic's categories, each counted equally. It is **not** a
+typical home, so the figures printed underneath compare named categories instead. Those ratios don't depend on where ×1 sits.
+
+Categories with no published rate (e.g. detached social homes, which the survey suppresses) are fixed at ×1 rather than
+given an invented effect.
 """),
         code("""
 from src.dashboard.data import CATEGORY_LABELS, FEATURE_LABELS
@@ -161,8 +165,11 @@ ticks = [0.4, 0.6, 1, 1.5, 2.5]
 ax.set_xticks(np.log(ticks), [f"×{t}" for t in ticks])
 ax.axvline(0, color=INK, lw=1)
 ax.set_title("Building age and energy rating dominate the risk")
-ax.set_xlabel("Odds of damp vs a typical home (log scale)")
+ax.set_xlabel("Odds of damp vs the average category (log scale)")
 plt.show()
+for f, hi, lo in [("age", "pre1919", "post1990"), ("eer", "E-G", "A-C")]:
+    ratio = np.exp(model.coefs[f][hi] - model.coefs[f][lo])
+    print(f"{CATEGORY_LABELS.get(hi, hi)} vs {CATEGORY_LABELS.get(lo, lo)}: {ratio:.1f}x the odds of damp")
 """),
         md("""
 ### The double-counting check
@@ -222,9 +229,9 @@ plt.show()
 **Reading the validation:**
 - Every **leave-one-out** check beats the baseline, so the breakdowns are mutually consistent and the model captures real
   structure.
-- For **deprivation**, the model's error equals the noise floor: the published figures can't tell it apart from a perfect
-  model.
-- For **region**, most published rates are consistent with the model once sampling noise is allowed for (ranges are
+- For **deprivation**, the model and the baseline are both at the noise floor. The published rates are too noisy to tell them
+  apart, so this check neither supports nor undermines the model.
+- For **region**, the model does no better than the baseline. Most published rates are consistent with the model once sampling noise is allowed for (ranges are
   approximate and, because they ignore the survey's design effect, if anything too narrow). London's higher rate is within
   its range. But the **East of England and North East** are lower than the model predicts beyond noise: something other
   than building characteristics, such as climate, occupancy or maintenance, keeps damp down there. That isn't in the EPC,
@@ -277,8 +284,8 @@ print(f"Inspecting the riskiest 10%: homes {100 * at(homes_x, homes_y):.1f}% of 
         md("""
 ## 6. Limitations and next steps
 
-- **Building characteristics only.** Occupancy, heating habits, overcrowding, leaks and repairs drive damp too, and the
-  regional check shows they matter.
+- **Building characteristics only.** Occupancy, heating habits, overcrowding, leaks and repairs drive damp too. The
+  regional check suggests something beyond buildings matters, but can't say which.
 - **Calibrated to averages.** Effects are assumed to add on the log-odds scale (no interactions); survey and EPC
   categories are matched approximately; the energy-rating rates are derived from report figures.
 - **The gain curve is the model's own expectation**, not observed outcomes. With home-level outcomes (survey microdata, or a
