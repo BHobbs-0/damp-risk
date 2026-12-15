@@ -1,7 +1,7 @@
 // Areas page: one council's neighbourhoods (MSOAs) on a map, its key figures vs England,
 // an indicator comparison and its housing mix. Council comes from ?council= or the search box.
 import * as d3 from "npm:d3@7.9.2";
-import {AGE, C, IND, NO_DATA, RAMP, f1, fInt, indicatorSwitch, mountRail, onResize, pct, rowsFromColumns} from "./common.js";
+import {AGE, C, IND, NO_DATA, colourScale, f1, fInt, indicatorSwitch, legendHistogram, mountRail, ms, onResize, pct, rowsFromColumns} from "./common.js";
 
 const LABELS = {
   semi_detached: "Semi-detached", mid_terrace: "Mid-terrace", end_terrace: "End-terrace", detached: "Detached",
@@ -9,7 +9,7 @@ const LABELS = {
   electric_storage: "Storage heaters", electric_direct: "Direct electric", heat_pump: "Heat pump",
   other_fuel: "Oil, LPG or solid fuel", other: "Other", unknown: "Not recorded", ...AGE,
 };
-const MIX = {age_band: "Age", dwelling_type: "Type", heating: "Heating", epc_band: "EPC band"};
+const MIX = {age_band: "Age", dwelling_type: "Type", heating: "Heating", epc_band: "Rating"};
 const COMPARE = [...Object.keys(IND), "pct_pre1919"];
 const NAME = {...Object.fromEntries(Object.entries(IND).map(([k, v]) => [k, v.short])), pct_pre1919: "Built before 1919"};
 
@@ -22,8 +22,10 @@ function decode(shape, scale) {
     for (let i = 2; i < r.length; i += 2) { x += r[i]; y += r[i + 1]; pts.push([x / scale, y / scale]); }
     return pts;
   };
+  // Simplifying shrinks tiny islands to a point or a line (under 4 points), which d3-geo can't draw: skip those
+  const polys = shape.p.map(poly => poly.filter(r => r.length >= 8)).filter(poly => poly.length);
   return {type: "Feature", id: shape.id, properties: {id: shape.id},
-          geometry: {type: "MultiPolygon", coordinates: shape.p.map(poly => poly.map(ring))}};
+          geometry: {type: "MultiPolygon", coordinates: polys.map(poly => poly.map(ring))}};
 }
 
 function council() { return D.councils.find(c => c.lad24cd === state.lad); }
@@ -32,105 +34,98 @@ function render() {
   const c = council(), k = state.ind;
   const msoas = byLad.get(state.lad) ?? [];
   indicatorSwitch("#seg", k, key => { state.ind = key; state.sel = null; render(); });
-  d3.select("#council-name").text(c.lad24nm).classed("long", c.lad24nm.length > 18);
-  d3.select("#council-meta").text(`${c.region_name} · ${fInt(c.n_homes)} social homes · ~${fInt(Math.round(c.expected_cases))} estimated to have damp`);
+  d3.select("#council-name").text(c.lad24nm).attr("title", c.lad24nm);
+  d3.select("#council-meta").text(`${c.region_name} · ${fInt(c.n_homes)} social homes`);
   renderMap(msoas); renderStrip(c); renderTiles(c); renderCompare(c); renderMix();
 }
 
+/** Every ranked council as a dot, piled up where values are common. The axis spans the observed range, not zero. */
 function renderStrip(c) {
   const k = state.ind, el = document.getElementById("strip"), w = el.clientWidth, h = el.clientHeight;
-  const all = D.councils.filter(x => x[k] != null && x.n_homes >= 500);
-  const ranked = [...all].sort((a, b) => b[k] - a[k]), rank = ranked.findIndex(x => x.lad24cd === c.lad24cd);
-  d3.select("#rank-text").html(rank >= 0
-    ? `<b>${c.lad24nm}</b> ranks <b>#${rank + 1} of ${ranked.length}</b> councils for ${IND[k].noun} (${pct(c[k])})`
-    : `<b>${c.lad24nm}</b>: ${pct(c[k])} ${IND[k].noun} (fewer than 500 social homes, not ranked)`);
-  const x = d3.scaleLinear().domain([0, d3.max(all, d => d[k]) * 1.02]).range([6, w - 6]);
-  const mid = h / 2 - 4, jitter = i => ((i * 37) % 11 - 5) * (h / 40);
-  const svg = d3.select(el).selectAll("svg").data([0]).join("svg").attr("viewBox", `0 0 ${w} ${h}`)
-    .attr("role", "img").attr("aria-label", `Where ${c.lad24nm} sits among all councils`);
+  const all = D.councils.filter(x => x[k] != null && x.n_homes >= 500).sort((a, b) => b[k] - a[k]);
+  const rank = all.findIndex(x => x.lad24cd === c.lad24cd);
+  d3.select("#rank-title").text(rank >= 0 ? `#${rank + 1} of ${all.length} councils for ${IND[k].noun}` : "Too few homes to rank");
+  d3.select("#rank-text").text(rank >= 0 ? "Each dot is a council with 500+ social homes · highest on the right" : "Councils are ranked when they have 500 or more social homes");
+  const base = h - 20, top = 18, r = w > 600 ? 3.9 : 3.1, x = d3.scaleLinear().domain(d3.extent(all, d => d[k])).range([r + 5, w - r - 5]);
+  // Dot plot: drop each council into a column one dot wide, then stack upwards
+  const cols = d3.group(all, d => Math.round(x(d[k]) / (2 * r + 0.8))), tallest = d3.max(cols.values(), g => g.length);
+  const step = Math.min(2 * r + 0.8, (base - top - 2 * r) / Math.max(1, tallest - 1));
+  const at = new Map();
+  cols.forEach((g, i) => g.forEach((d, j) => at.set(d.lad24cd, [i * (2 * r + 0.8), base - r - 2 - j * step])));
+  const svg = d3.select(el).selectAll("svg").data([0]).join("svg").attr("viewBox", `0 0 ${w} ${h}`).attr("role", "img")
+    .attr("aria-label", `${c.lad24nm} (${pct(c[k])}) among all councils, which range from ${pct(x.domain()[0])} to ${pct(x.domain()[1])}`);
   svg.selectAll("line.base").data([0]).join("line").attr("class", "base").attr("x1", 0).attr("x2", w)
-    .attr("y1", mid).attr("y2", mid).attr("stroke", "rgba(27,29,33,.08)");
-  svg.selectAll("circle.c").data(all, d => d.lad24cd).join("circle").attr("class", "c").attr("r", 3.2)
-    .attr("fill", "#C9CDD3").attr("opacity", .9)
-    .transition().duration(400).attr("cx", d => x(d[k])).attr("cy", (d, i) => mid + jitter(i));
-  const e = D.england[k];
-  svg.selectAll("line.eng").data([e]).join("line").attr("class", "eng").attr("stroke", C.text)
-    .attr("stroke-dasharray", "3 3").attr("opacity", .5).attr("y1", 4).attr("y2", h - 14)
-    .transition().duration(400).attr("x1", d => x(d)).attr("x2", d => x(d));
-  svg.selectAll("text.eng").data([e]).join("text").attr("class", "eng xlab").attr("text-anchor", "middle")
-    .attr("y", h - 2).transition().duration(400).attr("x", d => x(d)).text(d => `England ${pct(d)}`);
-  const sel = svg.selectAll("g.sel").data([c]).join(en => {
-    const g = en.append("g").attr("class", "sel");
-    g.append("circle").attr("r", 7).attr("fill", C.accent).attr("stroke", "#fff").attr("stroke-width", 2.5);
-    return g;
-  });
-  sel.raise().transition().duration(400).attr("transform", d => `translate(${x(d[k])},${mid})`);
+    .attr("y1", base).attr("y2", base).attr("stroke", "rgba(27,29,33,.16)");
+  svg.selectAll("circle.c").data(all, d => d.lad24cd).join("circle").attr("class", "c").attr("r", r).attr("fill", C.grey)
+    .transition().duration(ms()).attr("cx", d => at.get(d.lad24cd)[0]).attr("cy", d => at.get(d.lad24cd)[1]);
+  const [lo, hi] = x.domain(), e = D.england[k];
+  svg.selectAll("text.end").data([[0, "start", lo], [w, "end", hi]]).join("text").attr("class", "end xlab")
+    .attr("x", d => d[0]).attr("y", h - 4).attr("text-anchor", d => d[1]).text(d => pct(d[2]));
+  svg.selectAll("line.eng").data([e]).join("line").attr("class", "eng").attr("stroke", C.text).attr("stroke-dasharray", "2 3")
+    .attr("y1", top - 4).attr("y2", base).transition().duration(ms()).attr("x1", x(e)).attr("x2", x(e));
+  svg.selectAll("text.eng").data([e]).join("text").attr("class", "eng xlab").attr("y", 9)
+    .attr("text-anchor", "middle").transition().duration(ms()).attr("x", Math.max(44, Math.min(w - 44, x(e)))).text(`England ${pct(e)}`);
+  const pos = at.get(c.lad24cd);
+  svg.selectAll("circle.sel").data(pos ? [c] : []).join("circle").attr("class", "sel").attr("r", 8).attr("fill", C.accent)
+    .attr("stroke", "#fff").attr("stroke-width", 2.5).raise()
+    .transition().duration(ms()).attr("cx", pos?.[0]).attr("cy", pos?.[1]);
 }
 
 function renderMap(msoas) {
-  const k = state.ind, wrap = document.getElementById("map"), w = wrap.clientWidth, h = wrap.clientHeight;
+  const k = state.ind, wrap = document.getElementById("map"), w = wrap.clientWidth, h = wrap.clientHeight, c = council();
   if (!shapesByLad.has(state.lad)) shapesByLad.set(state.lad, S.shapes.filter(s => s.lad === state.lad).map(s => decode(s, S.scale)));
   const features = shapesByLad.get(state.lad);
-  const fc = {type: "FeatureCollection", features};
-  const proj = d3.geoMercator().fitExtent([[12, 12], [w - 12, h - 64]], fc), path = d3.geoPath(proj);
-  const byId = new Map(msoas.map(m => [m.msoa21cd, m]));
-  const vals = msoas.map(m => m[k]).filter(v => v != null);
-  const col = d3.scaleQuantize().domain(d3.extent(vals).map((v, i) => v ?? i)).range(RAMP);
+  const proj = d3.geoMercator().fitExtent([[6, 6], [w - 6, h - 6]], {type: "FeatureCollection", features}), path = d3.geoPath(proj);
+  const byId = new Map(msoas.map(m => [m.msoa21cd, m])), vals = msoas.map(m => m[k]).filter(v => v != null);
+  const col = colourScale(vals, 1);  // this council's own full range
+  const list = msoas.filter(m => m[k] != null).sort((a, b) => b[k] - a[k]);
+  if (!state.sel) state.sel = list[0]?.msoa21cd ?? null;
   const sel = state.hover ?? state.sel;
 
   const svg = d3.select(wrap).select("svg").attr("viewBox", `0 0 ${w} ${h}`);
-  svg.selectAll("path.area").data(features, d => d.id).join("path").attr("class", "area hexlike")
+  svg.selectAll("path.area").data(features, d => d.id).join("path").attr("class", "area")
     .attr("d", path)
     .attr("fill", d => { const v = byId.get(d.id)?.[k]; return v == null ? NO_DATA : col(v); })
     .classed("sel", d => d.id === sel)
     .on("mouseenter", (e, d) => { state.hover = d.id; renderMap(msoas); })
     .on("mouseleave", () => { state.hover = null; renderMap(msoas); })
-    .on("click", (e, d) => { state.sel = d.id; renderMap(msoas); })
-    .filter(d => d.id === sel).raise();
+    .on("click", (e, d) => { state.sel = d.id; renderMap(msoas); });
+  svg.selectAll("path.area.sel").raise();
+  // Keyboard: step through neighbourhoods from highest to lowest
+  svg.on("keydown", e => {
+    const move = {ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1}[e.key];
+    if (!move || !list.length) return;
+    e.preventDefault();
+    const i = list.findIndex(m => m.msoa21cd === state.sel);
+    state.sel = list[(i + move + list.length) % list.length].msoa21cd; state.hover = null; renderMap(msoas);
+  });
 
-  const box = document.getElementById("callout"), c = council();
-  const m = sel ? byId.get(sel) : null, f = sel ? features.find(d => d.id === sel) : null;
-  svg.selectAll(".lead").remove();
-  if (m && f) {
-    const [cx, cy] = path.centroid(f), delta = m[k] == null ? null : m[k] - c[k];
-    box.style.display = "block";
-    box.innerHTML = `<div class="n">${m.msoa21nm}</div><div class="r">${fInt(m.n_homes)} social homes</div>
-      <div class="v">${pct(m[k])}</div>
-      <div class="d ${delta >= 0 ? "up" : "down"}">${delta == null ? "Too few homes to show" : `${delta >= 0 ? "+" : ""}${f1(delta)} pts vs ${c.lad24nm}`}</div>`;
-    const bw = box.offsetWidth, bh = box.offsetHeight;
-    let bx = cx + 36, by = cy - bh - 26;
-    if (bx + bw > w - 8) bx = cx - bw - 36;
-    if (by < 8) by = cy + 26;
-    box.style.left = `${bx}px`; box.style.top = `${by}px`;
-    svg.append("line").attr("class", "lead").attr("x1", cx).attr("y1", cy).attr("x2", bx > cx ? bx : bx + bw)
-      .attr("y2", by > cy ? by : by + bh).attr("stroke", C.text).attr("stroke-width", 1.2);
-    svg.append("circle").attr("class", "lead").attr("cx", cx).attr("cy", cy).attr("r", 3.5).attr("fill", C.text);
-  } else {
-    box.style.display = "none";
-  }
-  d3.select("#council-avg").text(pct(c[k]));
-  d3.select("#leg-bar").selectAll("span").data(RAMP).join("span").style("background", d => d);
-  d3.select("#leg-max").text(vals.length ? pct(d3.max(vals)) : "");
-  d3.select("#leg-min").text(vals.length ? pct(d3.min(vals)) : "");
-  d3.select("#map-sub").text(`Share of social homes ${IND[k].phrase} · colours span this council's range`);
+  const m = byId.get(sel), rank = list.findIndex(x => x.msoa21cd === sel), delta = m?.[k] == null ? null : m[k] - c[k];
+  document.getElementById("readout").innerHTML = !m ? `<div class="r">No social homes with a certificate here</div>`
+    : `<div><div class="n">${m.msoa21nm ?? "Unnamed neighbourhood"}</div><div class="r">${rank >= 0 ? `#${rank + 1} of ${list.length} neighbourhoods · ` : ""}${fInt(m.n_homes)} homes</div></div>
+      <div><div class="v">${pct(m[k])}</div><div class="d ${delta >= 0 ? "up" : "down"}">${delta == null ? "Too few homes to show" : `${delta >= 0 ? "+" : "−"}${f1(Math.abs(delta))} pts vs council`}</div></div>`;
+  d3.select("#council-avg").html(c[k] == null ? "–" : `${f1(c[k])}<small>%</small>`);
+  const n = k === "risk" ? c.expected_cases : (c.n_homes * c[k]) / 100;
+  d3.select("#council-cap").text(c[k] == null ? "Too few homes to show" : `${IND[k].phrase}: about ${fInt(+d3.format(".2r")(n))} homes`);
+  legendHistogram(document.getElementById("hist"), vals, col, {reference: c[k], referenceLabel: "Council", selected: m?.[k], capped: false});
+  d3.select("#map-title").text(IND[k].where);
+  d3.select("#map-sub").text("By neighbourhood · colours span this council's own range");
 }
 
 function renderTiles(c) {
   const e = D.england;
   const tiles = [
-    ["Estimated damp risk", c.risk, e.risk, "%"],
-    ["In England's riskiest 10%", c.pct_top10, 10, "%"],
-    ["Uninsulated walls", c.pct_wall_uninsulated, e.pct_wall_uninsulated, "%"],
-    ["Rated EPC E–G", c.pct_epc_efg, e.pct_epc_efg, "%"],
+    ["Estimated damp risk", c.risk, e.risk],
+    ["In the riskiest 10%", c.pct_top10, e.pct_top10 ?? 10],
+    ["Uninsulated walls", c.pct_wall_uninsulated, e.pct_wall_uninsulated],
+    ["Rated EPC E–G", c.pct_epc_efg, e.pct_epc_efg],
   ];
   d3.select("#tiles").selectAll("div.tile").data(tiles).join("div").attr("class", "tile")
-    .classed("hl", ([, v, ev]) => v > ev)
-    .html(([label, v, ev, u]) => {
-      const better = v <= ev;
-      const fmt = u ? d3.format("+.1f") : d3.format("+.0f");
-      const diff = Math.abs(v - ev) < (u ? 0.05 : 0.5) ? "Same" : `${fmt(v - ev)}${u ? " pts" : ""}`;
-      return `<div class="l">${label}</div><div class="v">${u ? f1(v) + "%" : Math.round(v)}</div>
-        <div class="s"><span class="${better ? "good" : "bad"}">${diff}</span> vs England ${u ? f1(ev) + "%" : Math.round(ev)}</div>`;
+    .classed("hl", ([, v, ev]) => v - ev >= 0.05)
+    .html(([label, v, ev]) => {
+      const gap = v - ev, same = Math.abs(gap) < 0.05;
+      return `<div class="l">${label}</div><div class="v">${pct(v)}</div>
+        <div class="s">${v == null ? "Too few homes" : same ? "Same as England" : `<span class="${gap > 0 ? "bad" : "good"}">${gap > 0 ? "+" : "−"}${f1(Math.abs(gap))} pts</span> vs ${pct(ev)}`}</div>`;
     });
 }
 
@@ -181,6 +176,6 @@ export function mountAreas(areas, shapes, invalidation) {
     history.replaceState(null, "", `?council=${c.lad24cd}`);
     render();
   });
-  onResize(document.querySelector(".bento"), render, invalidation);
+  onResize([document.getElementById("map"), document.getElementById("strip")], render, invalidation);
   render();
 }

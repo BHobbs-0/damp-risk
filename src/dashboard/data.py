@@ -61,6 +61,7 @@ def overview() -> dict:
         "min_homes_shown",
         "expected_cases",
         "risk_p90",
+        "targeting",
         *INDICATORS,
     ]
     return {

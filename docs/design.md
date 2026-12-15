@@ -2,12 +2,14 @@
 
 This covers three outputs: the **dashboard**, the **written report**, and the **visual style** they share.
 
-> ## Current design (2026-11-09): Observable Framework, soft bento
+> ## Current design (refreshed 2026-12-15): Observable Framework, soft bento
 > After trying several Streamlit styles, the dashboard was rebuilt as a custom **Observable Framework** site (`dashboard/`). Sections 2–4 below describe the earlier Streamlit plan; the **page list, audience and data rules still apply**, but layout and styling follow this box.
 >
-> - **One screen per page** (fits 1440×900 without scrolling): icon rail on the left; header with title, an **indicator switch** (pills), council search and a status pill; a **bento grid** of rounded frosted cards below.
-> - **Overview layout:** tall **hero card** with the council **hex cartogram** (hover/click a council for a floating callout with value, points vs England and rank); a wide **construction-age** bar card; a **watch list** (top 5 councils); a **deprivation** card. One indicator switch drives every card.
-> - **Look:** page `#E4E5E9`; cards white-to-translucent with 24px radius; Plus Jakarta Sans; big numbers; small pills. **Orange** `#F07B2B` marks the highest bar and **periwinkle** `#8E9BF5` the lowest; other bars are white with a grey top edge; values are labelled; a dashed line shows the England average. Text colours meet WCAG AA (`#1B1D21`, muted `#5E636B`, orange text `#B4530F`).
+> - **One screen per page** (1440×900 without scrolling; a compact mode keeps this down to 1366×768; below 1240px wide the cards stack; phones get one column with fixed chart heights). Labelled rail on the left; one-row header with a finding as the title, an **indicator switch** (pills) and council search; a **bento grid** of white cards below.
+> - **Overview layout:** tall **hero card** with the council **hex cartogram**; the selected council's details sit in the open "sea" at the top left, so no hexagon is covered. A **construction-age** bar card; one **dark card** for the main recommendation (target homes, not areas); a **watch list** (top 5 councils); a **deprivation** card. The indicator switch drives every card except targeting.
+> - **Look:** page `#E6E8ED` with a soft gradient; white cards, 24px radius; charts sit in **recessed panels** (`#ECEEF3`) so white bars stand out; Plus Jakarta Sans; big numbers. **Orange** `#F07B2B` marks the highest bar (or the most deprived group) and **periwinkle** `#8E9BF5` the lowest; other bars are white or grey; a dashed line shows the England average. Text colours: `#1B1D21`, muted `#5A5F68`, orange text `#A94C0C`, periwinkle text `#4553BE`.
+> - **Honest charts:** bars start at zero; the map legend is a histogram of the areas; the council dot plot labels its range because it doesn't start at zero.
+> - **Targeting figures** compare ranking homes with ranking neighbourhoods at the *same* number of homes inspected (10%): 23% vs 13% of estimated cases (`targeting_gain` in `src/score/aggregate.py`).
 > - **Build:** pages are Markdown with the HTML layout plus a JS cell; D3 components in `dashboard/src/components/`; styles in `dashboard/src/style.css`. **Python data loaders** (`dashboard/src/data/*.json.py`) read `data/processed/dashboard/` and output small JSON, so all analysis stays in Python. Static build in `dashboard/dist/` → GitHub Pages.
 > - **Rejected along the way** (for the record): default Streamlit; editorial/civic/dark mock-ups; a restyled Streamlit "hybrid"; a Streamlit dark theme. The problem was Streamlit's stacked layout and default-looking charts, not the colours.
 

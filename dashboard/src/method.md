@@ -7,85 +7,73 @@ title: Method
 <div class="main">
 <header class="page-head">
   <div class="titles">
-    <div class="kicker">Damp risk atlas · Social housing in England</div>
+    <div class="kicker"><b>Damp Risk Atlas</b> · Social housing in England</div>
     <h1>How it works</h1>
   </div>
-  <span class="status" title="Estimated from building characteristics, calibrated to published English Housing Survey damp rates"><span class="dot"></span>Estimated risk · calibrated to EHS</span>
 </header>
-<section class="bento">
+<section class="bento method">
   <article class="card me-a" aria-labelledby="steps-title">
-    <div class="card-head">
-      <div><h2 id="steps-title">Approach</h2><div class="sub">Calibrate a model to published survey damp rates, then apply it to every social home</div></div>
-      <span class="pill">5 steps</span>
-    </div>
-    <div class="steps">
-      <div class="step on"><span class="num">1</span><div><b>Prepare 2.86m EPC records</b><br><span class="big-cap">Latest certificate per home, social rented, England; 99.98% placed in a neighbourhood.</span></div></div>
-      <div class="step on"><span class="num">2</span><div><b>Collect published damp rates</b><br><span class="big-cap">English Housing Survey damp rates for social homes by age, type, floor area and energy rating (2023–24). Survey microdata access was declined, so only open, published figures are used.</span></div></div>
-      <div class="step on"><span class="num">3</span><div><b>Calibrate a logistic model</b><br><span class="big-cap">Choose coefficients so that, applied to the real mix of homes, the model reproduces every published rate at once. Overlapping effects (old homes are often poorly rated) aren't double-counted.</span></div></div>
-      <div class="step on"><span class="num">4</span><div><b>Score and aggregate</b><br><span class="big-cap" id="me-score">Estimate risk for every home, then summarise by neighbourhood and council. No address-level results.</span></div></div>
-      <div class="step on"><span class="num">5</span><div><b>Validate</b><br><span class="big-cap">Predict breakdowns the model never saw (region, deprivation) and leave each fitted breakdown out in turn.</span></div></div>
-    </div>
+    <h2 id="steps-title">From published survey rates to an estimate for every home</h2>
+    <ol class="steps">
+      <li class="step"><span class="num">1</span><b>Prepare the records</b><span id="me-homes"></span></li>
+      <li class="step"><span class="num">2</span><b>Collect damp rates</b><span>Published survey rates for social homes by age, type, floor area and energy rating. Home-level survey data wasn't available.</span></li>
+      <li class="step"><span class="num">3</span><b>Calibrate a model</b><span>A logistic model tuned to match every published rate at once, so overlapping effects aren't counted twice.</span></li>
+      <li class="step"><span class="num">4</span><b>Score and group</b><span id="me-score"></span></li>
+      <li class="step"><span class="num">5</span><b>Check it</b><span>Hide each set of rates in turn, then predict breakdowns the model never saw: region and deprivation.</span></li>
+    </ol>
   </article>
   <article class="card me-b" aria-labelledby="data-title">
     <div class="card-head">
-      <div><h2 id="data-title">Data</h2><div class="sub">All open data, Open Government Licence v3.0</div></div>
+      <div><h2 id="data-title">Data</h2><div class="sub">All open, Open Government Licence v3.0</div></div>
       <span class="pill" id="me-latest"></span>
     </div>
-    <table class="tbl">
-      <tr><td>English Housing Survey damp tables (DA5101, DA5102)</td><td>Published damp rates for social homes, used to calibrate and validate</td></tr>
-      <tr><td>Energy Performance Certificates, England</td><td id="me-homes">Social homes to score</td></tr>
-      <tr><td>ONS postcode lookup and LSOA 2021 boundaries</td><td>Placing homes in neighbourhoods; maps</td></tr>
-      <tr><td>English Indices of Deprivation 2025</td><td>Deprivation context and validation</td></tr>
-    </table>
+    <dl class="sources">
+      <div><dt>English Housing Survey damp tables</dt><dd>DA5101 and DA5102: calibration and checks</dd></div>
+      <div><dt>Energy Performance Certificates</dt><dd>The homes being scored</dd></div>
+      <div><dt>ONS postcode lookup and boundaries</dt><dd>Placing homes in neighbourhoods; maps</dd></div>
+      <div><dt>English Indices of Deprivation 2025</dt><dd>Deprivation context and checks</dd></div>
+    </dl>
     <div class="tiles" id="me-stats"></div>
   </article>
   <article class="card me-c" aria-labelledby="perf-title">
-    <div class="card-head">
-      <div><h2 id="perf-title">How well it works</h2><div class="sub">Average error in percentage points</div></div>
-      <span class="pill">Validation</span>
-    </div>
-    <div class="tiles two" id="me-perf"></div>
+    <h2 id="perf-title">Strong on buildings, not on places</h2>
+    <div class="sub">Average error in percentage points · line: guessing the national rate everywhere · blue: better than guessing</div>
+    <div class="cmps" id="me-perf"></div>
   </article>
   <article class="card me-d" aria-labelledby="lim-title">
-    <div class="card-head">
-      <div><h2 id="lim-title">Limitations</h2><div class="sub">What the estimates can't tell you</div></div>
-    </div>
+    <h2 id="lim-title">Limitations</h2>
     <div class="prose">
-      <ul>
-        <li><b>Risk indicator, not diagnosis.</b> Buildings only: occupancy, heating habits, leaks and repairs aren't in the EPC.</li>
-        <li><b>Regional gaps</b> beyond buildings (e.g. the East of England's lower rate) aren't captured.</li>
-        <li><b>Additive effects</b>, no interactions; categories matched approximately.</li>
-        <li><b>Coverage.</b> Homes without an EPC are missing; <span id="me-old"></span> of certificates pre-date 2015.</li>
-      </ul>
+      <p><b>A risk indicator, not a diagnosis</b>Occupancy, heating habits, leaks and repairs aren't in the data.</p>
+      <p><b>Regional gaps aren't captured</b>For example, the East of England's lower survey rate.</p>
+      <p><b>Effects simply add up</b>No interactions, and survey and certificate categories are matched approximately.</p>
+      <p><b>Not every home is covered</b>Homes without a certificate are missing, and <span id="me-old"></span> of certificates pre-date 2015.</p>
     </div>
   </article>
 </section>
-<div class="foot">Contains public sector information licensed under the Open Government Licence v3.0 · Contains OS data © Crown copyright and database right · Royal Mail data © Royal Mail copyright and database right</div>
+<div class="foot"><span>Contains public sector information licensed under the Open Government Licence v3.0</span><span>Contains OS data © Crown copyright and database right · Royal Mail data © Royal Mail copyright and database right</span></div>
 </div>
 </div>
 
 ```js
 import {mountRail, fInt} from "./components/common.js";
 const m = await FileAttachment("data/method.json").json();
-const v = m.validation;
+const v = m.validation, put = (id, text) => { document.getElementById(id).textContent = text; };
 mountRail("method");
-document.getElementById("me-homes").textContent = `${fInt(m.n_homes)} social homes to score`;
-document.getElementById("me-old").textContent = `${m.pct_cert_before_2015}%`;
-document.getElementById("me-latest").textContent = `Certificates to ${m.latest_certificate}`;
-document.getElementById("me-score").textContent =
-  `Estimate risk for all ${fInt(m.n_homes)} homes (average ${m.risk}%, about ${fInt(Math.round(m.expected_cases))} homes), then summarise by neighbourhood and council. No address-level results.`;
+put("me-homes", `The latest energy certificate for each of ${fInt(m.n_homes)} social homes; 99.98% placed in a neighbourhood.`);
+put("me-old", `${m.pct_cert_before_2015}%`);
+put("me-latest", `To ${new Date(m.latest_certificate).toLocaleDateString("en-GB", {month: "short", year: "numeric"})}`);
+put("me-score", `Every home gets an estimate (average ${m.risk}%), summarised by neighbourhood and council. No address-level results.`);
 document.getElementById("me-stats").innerHTML = [
-  ["Social homes", `${(m.n_homes / 1e6).toFixed(2)}m`, "latest EPC per home"],
-  ["Placed in a neighbourhood", "99.98%", "via postcode"],
-  ["Neighbourhoods", fInt(m.n_msoas), `across ${m.n_las} councils`],
-  ["Certificates before 2015", `${m.pct_cert_before_2015}%`, "may miss later retrofit"],
-].map(([l, val, s]) => `<div class="tile"><div class="l">${l}</div><div class="v" style="font-size:28px">${val}</div><div class="s">${s}</div></div>`).join("");
-const loo = ["age", "type", "area", "eer"].map(f => v[`leave_out_${f}`]);
-const beats = loo.filter(x => x.mae_pts < x.baseline_mae_pts).length;
-document.getElementById("me-perf").innerHTML = [
-  ["Fit to published rates", `${v.fit.mae_pts}`, `${v.fit.categories} rates · baseline ${v.fit.baseline_mae_pts}`],
-  ["Leave one out", `${beats} of ${loo.length}`, "beat the baseline"],
-  ["Deprivation, unseen", `${v.held_out_imd_decile.mae_pts}`, `noise floor ${v.held_out_imd_decile.noise_floor_mae_pts}`],
-  ["Region, unseen", `${v.held_out_region.mae_pts}`, `noise floor ~${v.held_out_region.noise_floor_mae_pts}`],
-].map(([l, val, s]) => `<div class="tile"><div class="l">${l}</div><div class="v">${val}</div><div class="s">${s}</div></div>`).join("");
+  ["Social homes", `${(m.n_homes / 1e6).toFixed(2)}m`],
+  ["Neighbourhoods", fInt(m.n_msoas)],
+  ["Councils", m.n_las],
+].map(([l, val]) => `<div class="tile"><div class="l">${l}</div><div class="v">${val}</div></div>`).join("");
+// Each check: the model's average error (bar) against a baseline that guesses the national rate everywhere (line)
+const checks = [["Fit to published rates", v.fit], ["Age hidden", v.leave_out_age], ["Type hidden", v.leave_out_type],
+  ["Floor area hidden", v.leave_out_area], ["Energy rating hidden", v.leave_out_eer],
+  ["Deprivation, never seen", v.held_out_imd_decile], ["Region, never seen", v.held_out_region]];
+const max = Math.max(...checks.map(([, c]) => Math.max(c.mae_pts, c.baseline_mae_pts))) * 1.04;
+document.getElementById("me-perf").innerHTML = checks.map(([l, c]) =>
+  `<div class="check${c.mae_pts < c.baseline_mae_pts ? " win" : ""}"><span>${l}</span><b>${c.mae_pts.toFixed(1)}</b>
+   <span class="track"><span class="fill" style="width:${(c.mae_pts / max) * 100}%"></span><span class="mark" style="left:${(c.baseline_mae_pts / max) * 100}%"></span></span></div>`).join("");
 ```

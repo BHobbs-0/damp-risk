@@ -22,6 +22,7 @@ from pathlib import Path
 
 import duckdb
 import geopandas as gpd
+import numpy as np
 
 from src.geo.hexmap import build as build_hex_map
 from src.geo.orient import clockwise
@@ -71,6 +72,28 @@ def _indicator_sql(p90: float) -> str:
 def _suppress(con: duckdb.DuckDBPyConnection, table: str) -> None:
     cols = list(INDICATORS) + RISK_COLS + ["median_sap"]
     con.sql(f"update {table} set " + ", ".join(f"{c} = null" for c in cols) + f" where n_homes < {MIN_HOMES}")
+
+
+def targeting_gain(con: duckdb.DuckDBPyConnection, scored: Path = SOCIAL, share: float = 0.1) -> dict:
+    """% of estimated damp cases found by inspecting `share` of homes, riskiest first.
+
+    Compares ranking individual homes with ranking neighbourhoods (MSOAs) by average risk, at the
+    *same* number of homes inspected. It's the model's own expectation, not inspection results.
+    """
+    src = f"read_parquet('{scored.as_posix()}')"
+    ranked = {
+        "homes": f"select 1 as n, risk as cases from {src} order by risk desc",
+        "neighbourhoods": f"""
+            select count(*) as n, sum(risk) as cases from {src} group by msoa21cd order by avg(risk) desc
+        """,
+    }
+    out = {"share_inspected": 100 * share}
+    for name, sql in ranked.items():
+        d = con.sql(sql).fetchnumpy()
+        # Start both curves at zero, so inspecting part of the first area finds only part of its cases
+        n, cases = (np.concatenate([[0.0], np.cumsum(d[c], dtype=float)]) for c in ("n", "cases"))
+        out[name] = round(100 * float(np.interp(share, n / n[-1], cases / cases[-1])), 1)
+    return out
 
 
 def build_summaries(con: duckdb.DuckDBPyConnection) -> dict:
@@ -157,6 +180,7 @@ def build_summaries(con: duckdb.DuckDBPyConnection) -> dict:
             "risk_p90": round(100 * p90, 2),
             "latest_certificate": str(con.sql("select max(lodgement_date)::date from social").fetchall()[0][0]),
             "min_homes_shown": MIN_HOMES,
+            "targeting": targeting_gain(con),
         }
     )
     return {k: (int(v) if k == "n_homes" else v) for k, v in england.items()}
